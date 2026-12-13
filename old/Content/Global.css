@@ -1,0 +1,374 @@
+﻿ul.es-list {
+    z-index: 1100;
+}
+
+input[disabled] {
+    cursor: not-allowed !important;
+}
+
+.blockUI {
+    left: 0px !important;
+}
+
+.cke_textarea_inline {
+    border: 2px solid black;
+}
+
+body {
+    font-feature-settings: "liga" 0;
+}
+
+.field-required {
+    border: 2px solid red !important;
+}
+
+[type=checkbox].field-required,
+[type=radio].field-required {
+    outline: 2px solid red !important;
+}
+
+[save-group-requires].field-required,
+[save-group-requires].field-required + .cke_textarea_inline,
+[confirm-group-requires].field-required,
+[confirm-group-requires].field-required + .cke_textarea_inline {
+    border: 2px solid orange !important;
+}
+
+[save-group-requires][type=checkbox].field-required,
+[save-group-requires][type=radio].field-required,
+[confirm-group-requires][type=checkbox].field-required,
+[confirm-group-requires][type=radio].field-required {
+    outline: 2px solid orange !important;
+}
+
+@media print {
+    .unprintable {
+        display: none !important;
+    }
+
+    .blockUI.blockOverlay,
+    .blockUI.blockMsg.blockPage {
+        display: none;
+    }
+    
+	[data-notify] {
+		display: none !important;
+	}
+
+}
+
+@media not print {
+    .si-incorrectly-printed {
+        display: none;
+    }
+}
+
+.si-messages {
+    color: blue;
+}
+
+.si-not-confirmed-text {
+    color: red;
+}
+
+.moh-medicament-item {
+    border: 1px solid black;
+    padding: 2px;
+}
+
+.moh-medicament-item:hover {
+    background-color: lightblue;
+}
+
+.wm-nosology-selector-list-table {
+    width: 100%;
+}
+
+.wm-nosology-selector-list-table td {
+    padding: 2px;
+    border: 1px solid black;
+}
+
+.wm-nosology-selector-list-table .wm-nosology-selector-item:hover {
+    background-color: lightblue;
+}
+
+.wm-nosology-selector-list-table .wm-nosology-selector-item.nosology-selected {
+    background-color: lightgreen;
+}
+
+.wm-nosology-selector-list-table .wm-nosology-selector-item.nosology-selected:hover {
+    background-color: lightgreen;
+}
+
+.wm-nosology-selector-item-kod, .wm-nosology-selector-item-name {
+    cursor: pointer;
+}
+
+.moh-classifier-table tr {
+    border: 1px solid lightgrey;
+}
+
+.moh-classifier-table td {
+    padding: 2px;
+}
+
+.ehr-field-changed {
+    border: 2px solid red;
+}
+
+.wm-clickable {
+    cursor: pointer;
+}
+
+.field-readonly {
+    cursor: not-allowed;
+}
+
+.ehr-field-readonly {
+    cursor: not-allowed;
+}
+
+.si-button-save, .si-button-menu {
+    border: 1px solid black;
+    padding: 5px;
+    border-radius: 5px;
+    background-color: royalblue;
+    color: white;
+    cursor: pointer;
+}
+
+.si-prescription-remove {
+    color: red;
+    cursor: pointer;
+}
+
+.wm-selector-list-table {
+    width: 100%;
+}
+
+.wm-selector-list-table td {
+    padding: 2px;
+    border: 1px solid black;
+}
+
+.wm-selector-list-table .wm-selector-item:hover {
+    background-color: lightblue;
+}
+
+.wm-selector-list-table .wm-selector-item.selected {
+    background-color: lightgreen;
+}
+
+.wm-selector-list-table .wm-selector-item.selected:hover {
+    background-color: lightgreen;
+}
+
+.wm-selector-item {
+    cursor: pointer;
+}
+
+
+.eprescription-style-1.eprescription-container .eprescription-line-1 {
+    display: none;
+}
+
+.eprescription-style-1.eprescription-container .eprescription-amounts-container {
+    display: grid;
+    grid-template:
+        "ds-text ds-text ds-text"
+        "unit frequencyquantity duration"
+        "quantity-container quantity-container numerus-container"
+        "howtotake howtotake howtotake"
+        / 220px 250px 1fr
+    ;
+}
+
+.eprescription-style-2.eprescription-container {
+    display: grid;
+    grid-template:
+        "amounts-container amounts-container"
+        "line-1 line-1"
+        "header header"
+        "doctor-generic-style-container doctor-generic-style-container"
+        "prescription-duration patient-container"
+        "patient-contact-container patient-contact-container"
+        "ds-container ds-container"
+        "comment-container comment-container"
+    ;
+}
+.eprescription-style-2.eprescription-container .eprescription-header {
+    grid-area: header;
+}
+.eprescription-style-2.eprescription-container .eprescription-line-1 {
+    grid-area: line-1;
+    border-top: solid black 1px;
+}
+.eprescription-style-2.eprescription-container .eprescription-doctor-generic-style-container {
+    grid-area: doctor-generic-style-container;
+}
+.eprescription-style-2.eprescription-container .eprescription-patient-container {
+    grid-area: patient-container;
+}
+.eprescription-style-2.eprescription-container .eprescription-patient-contact-container {
+    grid-area: patient-contact-container;
+}
+.eprescription-style-2.eprescription-container .eprescription-prescription-duration {
+    grid-area: prescription-duration;
+}
+.eprescription-style-2.eprescription-container .eprescription-amounts-container {
+    grid-area: amounts-container;
+}
+.eprescription-style-2.eprescription-container .eprescription-ds-container {
+    grid-area: ds-container;
+}
+.eprescription-style-2.eprescription-container .eprescription-comment-container {
+    grid-area: comment-container;
+}
+
+.eprescription-style-2.eprescription-container .eprescription-amounts-container {
+    display: grid;
+    grid-template:
+        "ds-text ds-text ds-text"
+        "quantity-container unit duration"
+        "howtotake howtotake howtotake"
+        "frequencyquantity frequencyquantity frequencyquantity"
+        "numerus-container numerus-container numerus-container"
+        / 420px 1fr 170px
+    ;
+}
+
+.eprescription-style-2.eprescription-container .eprescription-howtotake,
+.eprescription-style-2.eprescription-container .eprescription-unit #unitNumber,
+.eprescription-style-2.eprescription-container .eprescription-frequencyquantity,
+.eprescription-style-2.eprescription-container .eprescription-numerus-container,
+.eprescription-style-2.eprescription-container .eprescription-doctor-pid-label,
+.eprescription-style-2.eprescription-container .eprescription-doctor-pid,
+.eprescription-style-2.eprescription-container .eprescription-patient-label,
+.eprescription-style-2.eprescription-container .eprescription-patient-pid-label,
+.eprescription-style-2.eprescription-container .eprescription-patient-pid,
+.eprescription-style-2.eprescription-container .eprescription-patient-name-label,
+.eprescription-style-2.eprescription-container .eprescription-patient-name,
+.eprescription-style-2.eprescription-container .eprescription-patient-dob-label,
+.eprescription-style-2.eprescription-container .eprescription-patient-dob,
+.eprescription-style-2.eprescription-container .eprescription-patient-mobile-label,
+.eprescription-style-2.eprescription-container .eprescription-patient-mobile,
+.eprescription-style-2.eprescription-container .eprescription-patient-email-label,
+.eprescription-style-2.eprescription-container .eprescription-dosave-privilege,
+.eprescription-style-2.eprescription-container .eprescription-patient-email {
+    display: none;
+}
+
+.eprescription-style-2.eprescription-container .eprescription-ds-text {
+    display: none;
+}
+
+.eprescription-ds-text {
+    grid-area: ds-text;
+}
+
+.eprescription-unit {
+    grid-area: unit;
+}
+
+.eprescription-frequencyquantity {
+    grid-area: frequencyquantity;
+}
+
+.eprescription-duration {
+    grid-area: duration;
+}
+
+.eprescription-howtotake {
+    grid-area: howtotake;
+}
+
+.eprescription-frequency {
+    grid-area: frequency;
+}
+
+.eprescription-taketime {
+    grid-area: taketime;
+}
+
+.eprescription-quantity-container {
+    grid-area: quantity-container;
+}
+
+.eprescription-quantity {
+    grid-area: quantity;
+}
+
+.eprescription-numerus-container {
+    grid-area: numerus-container;
+}
+
+.eprescription-numerus-text {
+    grid-area: numerus-text;
+}
+
+.eprescription-numerus-checkbox {
+    grid-area: numerus-checkbox;
+}
+
+.eprescription-numerus-result {
+    grid-area: numerus-result;
+}
+
+.list-items .wm-choose-list-item {
+    margin-top: 2px;
+    padding: 2px;
+}
+
+.list-items .wm-choose-list-item.odd {
+    background-color: lightgrey;
+}
+.list-items .wm-choose-list-item.even {
+    background-color: #e0e0e0;
+}
+
+/* Menu Container */
+.custom-menu {
+    position: fixed;
+    display: none;
+    background: white;
+    border: 1px solid #e0e0e0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 1000;
+    min-width: 160px;
+    padding: 6px 0;
+    border-radius: 6px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Reset List Styles */
+.custom-menu ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* The Link Style */
+.custom-menu li a {
+    display: block;
+    padding: 10px 16px;
+    text-decoration: none;
+    color: #333;
+    font-size: 14px;
+    transition: all 0.2s ease;
+    border-left: 3px solid transparent; /* Invisible border for hover effect */
+}
+
+/* Hover Effect */
+.custom-menu li a:hover {
+    background-color: #f5f7fa;
+    color: #2563eb; /* Nice blue text on hover */
+    border-left-color: #2563eb; /* Blue accent line */
+}
+
+/* Optional: Separator */
+.custom-menu .separator {
+    height: 1px;
+    background: #eee;
+    margin: 4px 0;
+}

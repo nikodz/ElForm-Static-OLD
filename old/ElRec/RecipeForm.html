@@ -1,0 +1,192 @@
+﻿<script type="text/javascript">
+    var initRecipeForm = function () {
+        var drugName = window.latestElRec.Medicament.Name;
+        var modalBody = window.latestElRec.Dialog.$modalBody;
+
+        modalBody.find('#unitNumber')
+            .add(modalBody.find('#frequencyNumber'))
+            .add(modalBody.find('#frequencyType'))
+            .add(modalBody.find('#durationNumber'))
+            .add(modalBody.find('#durationType'))
+            .on('change', function () {
+                var unitNumber = parseFloat(modalBody.find('#unitNumber').val());
+                var frequencyNumber = parseFloat(modalBody.find('#frequencyNumber').val());
+                var frequencyType = parseFloat(modalBody.find('#frequencyType').val());
+                var durationNumber = parseFloat(modalBody.find('#durationNumber').val());
+                var durationType = parseFloat(modalBody.find('#durationType').val());
+
+                if (!isNaN(unitNumber) && !isNaN(frequencyNumber) && !isNaN(frequencyType) && !isNaN(durationNumber) && !isNaN(durationType)) {
+                    var calculatedQuantity = CalculateQuantity(drugName, unitNumber, frequencyNumber, frequencyType, durationNumber, durationType);
+                    modalBody.find('#quantity').val(calculatedQuantity);
+                }
+            });
+
+        var drugFormString = parseDrugForm(drugName);
+        var cmbDataSource = getComboDataSource(drugFormString, 0);
+
+        // Editable selects
+        var unitTypeSelect = modalBody.find("#unitType");
+        initEditableSelect(unitTypeSelect, cmbDataSource.cbxForm);
+        modalBody.find("#unitType").change(function () {
+            var cmbDataSource = getComboDataSource($(this).val(), 1);
+            initEditableSelect($("#frequency"), cmbDataSource.cbxUsageWay);
+            initEditableSelect($("#takeTimeType"), cmbDataSource.cbxUsageType);
+        });
+        modalBody.find("#unitType").css("width", "130px");
+
+        var takeTimeTypeSelect = modalBody.find("#frequency");
+        initEditableSelect(takeTimeTypeSelect, cmbDataSource.cbxUsageWay);
+        modalBody.find("#frequency").css("width", "150px");
+
+        var frequencySelect = modalBody.find("#takeTimeType");
+        initEditableSelect(frequencySelect, cmbDataSource.cbxUsageType);
+        modalBody.find("#takeTimeType").css("width", "150px");
+        modalBody.find("#divRecipeFormDialog").show();
+    };
+    if (typeof (CalculateQuantity) == 'undefined') {
+        loadScript('//rx.aversi.ge/Scripts/calculate.js?time=' + new Date().getTime(), initRecipeForm);
+    } else {
+        initRecipeForm();
+    }
+</script>
+<div id="divRecipeFormDialog" style="display: none;">
+    <div id="MedicamentName"></div>
+    <div id="GenericDisplay" style="color: blue;"></div>
+    <fieldset class="form-inline">
+        <label for="doctorPId">ექიმის პირადი ნომერი</label>
+        <input type="text" class="form-control" id="doctorPId" style="width: 120px;" maxlength="11" placeholder="ექიმის პირადი ნომერი">
+    </fieldset>
+    <fieldset class="form-inline">
+        <select id="elrecIsGeneric" class="form-control">
+            <option value="0">მხოლოდ გენერიკი</option>
+            <!-- <option value="1">გენერიკი და სავაჭრო</option> -->
+            <option value="2">მხოლოდ სავაჭრო</option>
+        </select>
+    </fieldset>
+    <fieldset class="form-inline">
+        <p><label>პაციენტი</label></p>
+
+        <span class="is-georgian-citizen" style="border-radius: 20px; padding: 5px;">საქართველოს მოქალაქე</span>
+        <label for="patientPId">პ/ნ</label>
+        <input type="text" class="form-control" style="width: 120px;" maxlength="11" id="patientPId">
+
+        <label for="patientFullName">სახელი გვარი</label>
+        <input type="text" class="form-control" style="width: 300px;" id="patientFullName">
+
+        <label for="elrecPatientBirthDate">დაბ.თარ.</label>
+        <input type="text" class="form-control" style="width: 90px;" id="elrecPatientBirthDate" />
+    </fieldset>
+
+    <fieldset class="form-inline">
+        <label for="elrecPatientPhoneNumber">ტელ.</label>
+        <input type="text" class="form-control" style="width: 120px;" id="elrecPatientPhoneNumber" />
+
+        <label for="elrecPatientEmail">მეილი</label>
+        <input type="text" class="form-control" style="width: 200px;" id="elrecPatientEmail" />
+
+        <label for="elrecPatientDosagePriv">
+            დოზ. ცვლილება
+            <input type="checkbox" id="elrecPatientDosagePriv" />
+        </label>
+    </fieldset>
+
+    <fieldset class="form-inline">
+        <label>რეცეპტის მოქმედების პერიოდი (დღეები)</label>
+        <input type="number" class="form-control" id="recipeDuration" style="width: 70px;" value="90" min="0" />
+        <!--<div class="container">
+            <div class="row">
+                <div class="col-sm-6">
+                    <input type="button" class="form-control datepicker datetoday" style="width: 100px;" id="recipeFromDate" />
+                    <input type="button" class="form-control datepicker" style="width: 100px;" id="recipeToDate" />
+                </div>
+            </div>
+        </div>-->
+    </fieldset>
+
+    <fieldset class="form-inline">
+        <p><label>დანიშნულება</label></p>
+        <input type="number" class="form-control" style="width: 80px;" id="unitNumber" placeholder="რაოდ." min="0">
+        <span>
+            <select class="form-control" id="unitType">
+                <option>ამპულა</option>
+                <option>დრაჟე</option>
+                <option>კაფსულა</option>
+                <option>მალამო</option>
+                <option>პაკეტი</option>
+                <option>სანთელი</option>
+                <option selected>ტაბლეტი</option>
+                <option>ტუბი</option>
+                <option>ფლაკონი</option>
+                <option>წვეთი</option>
+                <option>მლ</option>
+                <option>შესხურება</option>
+                <option>ს.კოვზი</option>
+                <option>ჩ.კოვზი</option>
+                <option>დოზა</option>
+            </select>
+        </span>
+        <input type="number" class="form-control" style="width: 80px;" id="frequencyNumber" placeholder="რაოდ." min="0">
+        X
+        <select class="form-control" id="frequencyType">
+            <option value="1">დღეში</option>
+            <option value="0">საათში</option>
+            <option value="2">კვირაში</option>
+            <option value="3">თვეში</option>
+            <option value="-1">სიმპტომატურად</option>
+        </select>
+        <input type="number" class="form-control" style="width: 80px;" id="durationNumber" placeholder="რაოდ." min="0">
+        <select class="form-control" id="durationType">
+            <option value="1">დღე</option>
+            <option value="0">საათი</option>
+            <option value="2">კვირა</option>
+            <option value="3">თვე</option>
+        </select>
+    </fieldset>
+
+    <fieldset class="form-inline">
+        <p><label>მიღების წესი</label></p>
+        <span>
+            <select class="form-control" id="frequency">
+                <option selected></option>
+                <option>პერორალურად</option>
+                <option>კუნთში</option>
+                <option>კანქვეშ</option>
+                <option>ვენაში</option>
+                <option>თვალში</option>
+                <option>ყურში</option>
+                <option>ცხვირში</option>
+                <option>საინჰალაციოდ</option>
+                <option>ენის ქვეშ</option>
+                <option>შესასხურებლად</option>
+                <option>შესაზელად</option>
+            </select>
+        </span>
+        <span>
+            <select class="form-control" id="takeTimeType">
+                <option selected>ჭამის წინ</option>
+                <option>ჭამის დროს</option>
+                <option>ჭამის შემდეგ</option>
+                <option>უზმოზე</option>
+                <option>ძილის წინ</option>
+                <!--<option>ენის ქვეშ</option>-->
+                <option>სიმპტომატურად</option>
+            </select>
+        </span>
+    </fieldset>
+
+    <input type="hidden" id="medicamentUId" />
+    <fieldset class="form-inline">
+        <label for="quantity">დასანიშნი რაოდენობა (აფთიაქიდან გასაცემი)</label>
+        <input type="number" class="form-control" style="width: 100px; background-color: #F0D6EE;" id="quantity" placeholder="რაოდ." min="0">
+    </fieldset>
+
+    <fieldset class="form-inline">
+        <label for="recipeResult">დანიშნულება</label>
+        <input type="text" class="form-control" style="width: 500px;" id="recipeResult" disabled="disabled">
+    </fieldset>
+
+    <fieldset class="form-group">
+        <label for="recipeComment">კომენტარი</label>
+        <input type="text" class="form-control" id="recipeComment" placeholder="კომენტარი">
+    </fieldset>
+</div>

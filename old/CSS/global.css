@@ -1,0 +1,5 @@
+@media print {
+  html {
+    page-break-inside: avoid;
+  }
+}
