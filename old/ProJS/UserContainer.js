@@ -38,10 +38,22 @@ $(document).on('after-elform-load', function () {
                 .attr('user-container-guid', guid)
                 .removeClass('no-print')
                 .show();
+            var removeContainer = function () {
+                $userContainer.trigger('section.removed', [{
+                    user: user,
+                    guid: guid
+                }]);
+                $userContainer.remove();z
+            };
+            // skip confirmation from js: $container.find('.user-container-remove-button').trigger('click', [true]);
             $userContainer.find('.user-container-remove-button')
                 .addClass('no-print')
-                .on('click', function () {
+                .on('click', function (event, skipConfirmation) {
                     if ($button.hasClass('ehr-field-readonly')) {
+                        return;
+                    }
+                    if (skipConfirmation) {
+                        removeContainer();
                         return;
                     }
                     bootbox.confirm({
@@ -58,11 +70,7 @@ $(document).on('after-elform-load', function () {
                         },
                         callback: function (r) {
                             if (r) {
-                                $userContainer.trigger('section.removed', [{
-                                    user: user,
-                                    guid: guid
-                                }]);
-                                $userContainer.remove();
+                                removeContainer();
                             }
                         }
                     });
