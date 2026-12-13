@@ -68,6 +68,10 @@ function nosologyNcspSet($kod, ncsps) {
             }
 
             async function isValidNcsp(search) {
+                // same moh-code-prefix filter as MohClassifiers.js
+                if (!mohCodeMatchesPrefixes(search, getMohCodePrefixes($ncsp[0]))) {
+                    return false;
+                }
                 let ncsps = await loadMohClassifier({ classifierName: "NCSP", byCode: true, searchText: search });
                 return ncsps.some(ncsp => ncsp.FullCode == search);
             }

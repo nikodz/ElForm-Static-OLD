@@ -1,7 +1,38 @@
 ﻿var mohClassifierTypes = ["ICD10", "ICPC2", "NCSP", "Laboratory"];
 
+// Allowed code prefixes of a classifier field, from moh-code-prefix="A, QX" (comma separated, case-insensitive).
+// Also used by NosologySelector.js (isValidNcsp).
+function getMohCodePrefixes(element) {
+    var value = $(element).attr("moh-code-prefix");
+    if (!value) {
+        return [];
+    }
+    return value.split(",")
+        .map(function (p) { return p.trim().toUpperCase(); })
+        .filter(function (p) { return p.length > 0; });
+}
+
+function mohCodeMatchesPrefixes(code, prefixes) {
+    if (!prefixes || prefixes.length === 0) {
+        return true;
+    }
+    var upperCode = (code || "").toUpperCase();
+    return prefixes.some(function (p) { return upperCode.indexOf(p) === 0; });
+}
+
 function InitMohClassifiers($container) {
     var classifierCodeSearchRegex = /^[a-zA-Z\d\.\\/*_-]+$/;
+    // Keeps codes matching the prefixes, plus their parent nodes (only for navigating, not selectable).
+    function filterByPrefixes(data, prefixes) {
+        if (!prefixes || prefixes.length === 0) {
+            return data;
+        }
+        return data.filter(function (i) {
+            var code = (i.FullCode || "").toUpperCase();
+            return mohCodeMatchesPrefixes(code, prefixes)
+                || (i.HasChildren && prefixes.some(function (p) { return p.indexOf(code) === 0; }));
+        });
+    }
     function InitMohClassifier($container, name) {
         var className = name.toLowerCase();
         var $mohClassifiers = $container && $container.length === 1 ? $container.find("[moh-" + className + "]") : $("[moh-" + className + "]");
@@ -37,9 +68,10 @@ function InitMohClassifiers($container) {
                 //var selectAnyCode = $element.hasClass("moh-select-any-code");
                 var selectAnyCode = !$element.hasClass("moh-select-only-last-code");
                 var searchWithCode = classifierCodeSearchRegex.test(codeSearch);
-                let resp = await searchInMohClassifier(selectAnyCode, name, searchWithCode, codeSearch);
+                var prefixes = getMohCodePrefixes(element);
+                let resp = await searchInMohClassifier(selectAnyCode, name, searchWithCode, codeSearch, prefixes);
                 if (resp) {
-                    if (resp.length === 1) {
+                    if (resp.length === 1 && mohCodeMatchesPrefixes(resp[0].FullCode, prefixes)) {
                         setText(element, resp[0].FullCode, undefined, true);
                         $(element).trigger('copy.from.id');
                         $(element).trigger('classifier_select');
@@ -48,7 +80,7 @@ function InitMohClassifiers($container) {
                             $nameElement.trigger('copy.from.id');
                             $nameElement.trigger('classifier_select');
                         }
-                    } else if (selectAnyCode && searchWithCode
+                    } else if (selectAnyCode && searchWithCode && mohCodeMatchesPrefixes(codeSearch, prefixes)
                         && resp.filter(function (i) { return i.FullCode.toUpperCase() === codeSearch.toUpperCase(); }).length === 1
                     ) {
                         var item = resp.filter(function (i) { return i.FullCode.toUpperCase() === codeSearch.toUpperCase(); })[0];
@@ -77,24 +109,24 @@ function InitMohClassifiers($container) {
         }
         return [];
     }
-    async function getMohClassifier(selectAnyCode, name, parentId) {
-        return await loadMohClassifier({
+    async function getMohClassifier(selectAnyCode, name, parentId, prefixes) {
+        return filterByPrefixes(await loadMohClassifier({
             classifierName: name,
             parentId: parentId || '',
             selectAnyCode: selectAnyCode
-        });
+        }), prefixes);
     }
-    async function searchInMohClassifier(selectAnyCode, name, byCode, searchText) {
-        return await loadMohClassifier({
+    async function searchInMohClassifier(selectAnyCode, name, byCode, searchText, prefixes) {
+        return filterByPrefixes(await loadMohClassifier({
             classifierName: name,
             byCode: byCode || false,
             searchText: searchText || '',
             selectAnyCode: selectAnyCode
-        });
+        }), prefixes);
     }
-    function getListHtml(className, data, selectAnyCode) {
+    function getListHtml(className, data, selectAnyCode, prefixes) {
         return '<table class="moh-classifier-table">' + data.map(function (i) {
-            var selectCodeHtml = selectAnyCode
+            var selectCodeHtml = selectAnyCode && mohCodeMatchesPrefixes(i.FullCode, prefixes)
                 ? '<span class="moh-classifier-select-code glyphicon glyphicon-ok" style="cursor: pointer; color: green; margin-right: 10px;"></span>'
                 : '';
             var detail = i.HasDetails === true
@@ -114,6 +146,7 @@ function InitMohClassifiers($container) {
     function showSearch(name, className, element, $nameElement, initialCodeSearch, initialData) {
         //var selectAnyCode = $(element).hasClass("moh-select-any-code");
         var selectAnyCode = !$(element).hasClass("moh-select-only-last-code");
+        var prefixes = getMohCodePrefixes(element);
         var showSearchModal = function (resp) {
             var searchHtml = '<div>' +
                 '<input type="text" class="moh-classifier-code-search" placeholder="კოდი" style="width: 70px;" />' +
@@ -121,7 +154,7 @@ function InitMohClassifiers($container) {
                 '</div > ';
             var $dialogHtml = $('<div class="moh-' + className + '-modal-container">' + searchHtml + '<div class="moh-' + className + '-path"></div><div class="moh-' + className + '-list"></div></div>');
             if (resp && resp.length > 0) {
-                $dialogHtml.find(".moh-" + className + "-list").html(getListHtml(className, resp, selectAnyCode));
+                $dialogHtml.find(".moh-" + className + "-list").html(getListHtml(className, resp, selectAnyCode, prefixes));
                 BootstrapDialog.show({
                     title: name.toUpperCase(),
                     message: $dialogHtml,
@@ -162,7 +195,7 @@ function InitMohClassifiers($container) {
                             } else {
                                 dialog.$modal.find(".moh-classifier-search").val(initialCodeSearch);
                             }
-                            dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, initialData, selectAnyCode));
+                            dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, initialData, selectAnyCode, prefixes));
                         }
                         setKeyboard(dialog.$modal.find("input, textarea"));
                         dialog.$modal.on("click", ".moh-classifier-select-code", function (event) {
@@ -184,14 +217,14 @@ function InitMohClassifiers($container) {
                             var value = $codeSearch.val();
                             if (value && value.length >= 1) {
                                 $codeSearch.parent().find(".moh-classifier-search").val(null);
-                                searchInMohClassifier(selectAnyCode, name, true, value).then(function (resp2) {
-                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode));
+                                searchInMohClassifier(selectAnyCode, name, true, value, prefixes).then(function (resp2) {
+                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode, prefixes));
                                 });
                             } else {
                                 var $path = dialog.$modal.find(".moh-" + className + "-path");
                                 var id = $path.find("[moh-classifier-id]:last()").attr("moh-classifier-id") || null;
-                                getMohClassifier(selectAnyCode, name, id).then(function (resp2) {
-                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode));
+                                getMohClassifier(selectAnyCode, name, id, prefixes).then(function (resp2) {
+                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode, prefixes));
                                 });
                             }
                         });
@@ -200,14 +233,14 @@ function InitMohClassifiers($container) {
                             var value = $search.val();
                             if (value && value.length >= 1) {
                                 $search.parent().find(".moh-classifier-code-search").val(null);
-                                searchInMohClassifier(selectAnyCode, name, false, value).then(function (resp2) {
-                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode));
+                                searchInMohClassifier(selectAnyCode, name, false, value, prefixes).then(function (resp2) {
+                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode, prefixes));
                                 });
                             } else {
                                 var $path = dialog.$modal.find(".moh-" + className + "-path");
                                 var id = $path.find("[moh-classifier-id]:last()").attr("moh-classifier-id") || null;
-                                getMohClassifier(selectAnyCode, name, id).then(function (resp2) {
-                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode));
+                                getMohClassifier(selectAnyCode, name, id, prefixes).then(function (resp2) {
+                                    dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode, prefixes));
                                 });
                             }
                         };
@@ -226,8 +259,8 @@ function InitMohClassifiers($container) {
                             var splitter = $path.html() ? " > " : "";
                             $path.html($path.html() + '<span style="color: red; cursor: pointer;" moh-classifier-id="' + id + '">' + splitter + fullCode + '</span>');
                             $dialog.find(".moh-" + className + "-list").html("");
-                            getMohClassifier(selectAnyCode, name, id).then(function (resp2) {
-                                $dialog.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode));
+                            getMohClassifier(selectAnyCode, name, id, prefixes).then(function (resp2) {
+                                $dialog.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode, prefixes));
                             });
                         });
                         dialog.$modal.find(".moh-" + className + "-modal-container").on("click", ".moh-" + className + "-code:not(.moh-" + className + "-code-has-children)", function (event) {
@@ -257,8 +290,8 @@ function InitMohClassifiers($container) {
                             if ($path.length > 0) {
                                 $path.remove();
                             }
-                            getMohClassifier(selectAnyCode, name, id).then(function (resp2) {
-                                dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode));
+                            getMohClassifier(selectAnyCode, name, id, prefixes).then(function (resp2) {
+                                dialog.$modal.find(".moh-" + className + "-list").html(getListHtml(className, resp2, selectAnyCode, prefixes));
                             });
                         });
                     }
@@ -268,7 +301,7 @@ function InitMohClassifiers($container) {
         if (initialData && initialData.length > 0) {
             showSearchModal(initialData);
         } else {
-            getMohClassifier(selectAnyCode, name, null).then(function (resp) { showSearchModal(resp); });
+            getMohClassifier(selectAnyCode, name, null, prefixes).then(function (resp) { showSearchModal(resp); });
         }
     }
 
