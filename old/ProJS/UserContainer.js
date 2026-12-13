@@ -43,7 +43,7 @@ $(document).on('after-elform-load', function () {
                     user: user,
                     guid: guid
                 }]);
-                $userContainer.remove();z
+                $userContainer.remove();
             };
             // skip confirmation from js: $container.find('.user-container-remove-button').trigger('click', [true]);
             $userContainer.find('.user-container-remove-button')
