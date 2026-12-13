@@ -2976,10 +2976,22 @@ async function getCurrentYear() {
 //     ],
 //     separator: ', ',          // plain field: join values of all sources
 //     singleSource: false,      // section: take sections only from the first form that has them
-//     appendIfNotEmpty: false   // section: add sections even when the target already has some
+//     appendIfNotEmpty: false,  // section: add sections even when the target already has some
+//     convert: function (value, context, convertGlobal) { ... } // plain field: custom value conversion
 // }
 // A section target is a user container when there is a [user-container-button="target"] button,
 // otherwise a repeatable section with a [repeatable-button="target"] button.
+//
+// Value conversion (the result may be a promise):
+//     options.convert(value, context)                     // global: called for every target field
+//     description.convert(value, context, convertGlobal)  // custom: the plain field target
+//     map item convert(value, context, convertGlobal)     // custom: one section target field
+// When a target field has a custom converter, only it is called; convertGlobal(value) runs the
+// global converter with the same context (it returns the value unchanged when there is none).
+// Context: { target, targetField, identifyName, fieldId, description, source, map, section }
+//     targetField: description.target for a plain field, map.targetField for a section field
+//     fieldId:     the loaded source field id (with the repeatable number / user container prefix)
+//     map, section: null for a plain field; section.fields holds the raw values of the section
 var loadCustomData = (function () {
     var dataOptions = {};
     var dataDescription = [];
@@ -3024,6 +3036,36 @@ var loadCustomData = (function () {
             (result[currentValue[key]] = result[currentValue[key]] || []).push(currentValue);
             return result;
         }, {});
+    }
+
+    // custom converter wins and gets the global one to call however it needs
+    function convertValue(value, customConvert, context) {
+        var globalConvert = typeof dataOptions.convert === 'function' ? dataOptions.convert : null;
+        var convertGlobal = function (globalValue) {
+            return globalConvert ? globalConvert(globalValue, context) : globalValue;
+        };
+        if (typeof customConvert === 'function') {
+            return customConvert(value, context, convertGlobal);
+        }
+        return convertGlobal(value);
+    }
+    async function convertSection(description, source, section) {
+        var fields = [];
+        for (var i = 0; i < section.fields.length; i++) {
+            var field = section.fields[i];
+            var value = await convertValue(field.value, field.map.convert, {
+                target: description.target,
+                targetField: field.targetField,
+                identifyName: section.identifyName,
+                fieldId: field.fieldId,
+                description: description,
+                source: source,
+                map: field.map,
+                section: section
+            });
+            fields.push(Object.assign({}, field, { value: value }));
+        }
+        return Object.assign({}, section, { fields: fields });
     }
 
     async function loadFormData(prefix, formName, fields, userContainerFields) {
@@ -3112,7 +3154,7 @@ var loadCustomData = (function () {
         }
     }
 
-    function fillStaticFields() {
+    async function fillStaticFields() {
         for (var i = 0; i < dataDescription.length; i++) {
             var description = dataDescription[i];
 
@@ -3130,16 +3172,24 @@ var loadCustomData = (function () {
                     for (let k = 0; k < fields.length; k++) {
                         const field = fields[k];
                         if (field) {
+                            let newValue = await convertValue(field.FieldValue, description.convert, {
+                                target: description.target,
+                                targetField: description.target,
+                                identifyName: field.IdentifyName,
+                                fieldId: field.FieldId,
+                                description: description,
+                                source: source,
+                                map: null,
+                                section: null
+                            });
                             if (description.separator) {
                                 let currentValue = getText($target[0]);
-                                let newValue = field.FieldValue;
                                 if (newValue && source.prefix) {
                                     newValue = source.prefix + newValue;
                                 }
                                 newValue = (currentValue ? currentValue + description.separator : '') + newValue;
                                 setText($target[0], newValue);
                             } else {
-                                let newValue = field.FieldValue;
                                 if (newValue && source.prefix) {
                                     newValue = source.prefix + newValue;
                                 }
@@ -3174,7 +3224,9 @@ var loadCustomData = (function () {
                     return {
                         targetField: fieldMap.targetField,
                         number: +match[2],
-                        value: sourceField.FieldValue
+                        value: sourceField.FieldValue,
+                        map: fieldMap,
+                        fieldId: sourceField.FieldId
                     };
                 })
                 .filter(function (x) { return x; })
@@ -3218,7 +3270,9 @@ var loadCustomData = (function () {
             }
             section.fields.push({
                 targetField: fieldMap.targetField,
-                value: loadedDataField.FieldValue
+                value: loadedDataField.FieldValue,
+                map: fieldMap,
+                fieldId: loadedDataField.FieldId
             });
         });
         return sections;
@@ -3329,7 +3383,7 @@ var loadCustomData = (function () {
         });
     }
 
-    function fillSections() {
+    async function fillSections() {
         for (var i = 0; i < dataDescription.length; i++) {
             var description = dataDescription[i];
             if (!description.sources.some(function (source) { return source.map; })) {
@@ -3362,7 +3416,8 @@ var loadCustomData = (function () {
                 for (var k = 0; k < identifyNames.length; k++) {
                     var identifySections = sectionsByIdentifyName[identifyNames[k]];
                     for (var l = 0; l < identifySections.length; l++) {
-                        if (sectionTarget.add(identifySections[l])) {
+                        var section = await convertSection(description, source, identifySections[l]);
+                        if (sectionTarget.add(section)) {
                             added = true;
                         }
                     }
@@ -3389,8 +3444,8 @@ var loadCustomData = (function () {
         if (loadedData.length === 0) {
             return;
         }
-        fillStaticFields();
-        fillSections();
+        await fillStaticFields();
+        await fillSections();
     }
     return async function (descriptions, options) {
         if (descriptions && descriptions.length > 0) {
