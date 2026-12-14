@@ -35,6 +35,64 @@ function loadNosologyPrice(serviceCode) {
     });
 }
 
+function nosologyLaboratorySet($kod, laboratories) {
+    var laboratoryClass = $kod.attr("nosology-laboratory-class");
+    if (!laboratoryClass) {
+        return;
+    }
+    var $userContainer = $kod.parents('[user-container-user][user-container-guid]');
+    var $laboratory = $userContainer.find('.' + laboratoryClass);
+    if ($laboratory.length === 0) {
+        var $repeatableContainer = $kod.closest('[container-num]');
+        var $laboratory = $repeatableContainer.find('.' + laboratoryClass);
+    }
+    if ($laboratory.length === 0) {
+        $laboratory = $('.' + laboratoryClass);
+    }
+    if ($laboratory.length === 1) {
+        function setLaboratoryValue(value) {
+            setText($laboratory[0], value);
+            $laboratory.trigger('si.change');
+            let messageForEmpty = $laboratory.attr('message-for-empty');
+            if (messageForEmpty && !value) {
+                bootbox.alert(messageForEmpty);
+            }
+        }
+        if ($laboratory.hasClass('single-laboratory')) {
+            async function loadMohClassifier(filter) {
+                let resp = await fetchBasicUrlGetJson('/ElForm/GetMohClassifier', { data: filter });
+                if (resp && !resp.hasError) {
+                    return resp.data || [];
+                }
+                return [];
+            }
+
+            async function isValidLaboratory(search) {
+                // same moh-code-prefix filter as MohClassifiers.js
+                if (!mohCodeMatchesPrefixes(search, getMohCodePrefixes($laboratory[0]))) {
+                    return false;
+                }
+                let laboratorys = await loadMohClassifier({ classifierName: "Laboratory", byCode: true, searchText: search });
+                return laboratorys.some(laboratory => laboratory.FullCode == search);
+            }
+
+            if (laboratories.length > 0) {
+                isValidLaboratory(laboratories[0])
+                    .then(isValid => {
+                        if (isValid) {
+                            setLaboratoryValue(laboratories[0]);
+                        } else {
+                            let message = $laboratory.attr('invalid-code-message') || 'არასწორი Laboratory კოდი.';
+                            bootbox.alert(message);
+                        }
+                    });
+            }
+        } else {
+            setLaboratoryValue(laboratories.join('; '));
+        }
+    }
+}
+
 function nosologyNcspSet($kod, ncsps) {
     var ncspClass = $kod.attr("nosology-ncsp-class");
     if (!ncspClass) {
@@ -250,6 +308,7 @@ $(function () {
                 $kod.trigger('si.change');
                 nosologyPriceSet($kod, kod);
                 nosologyNcspSet($kod, ncsps);
+                nosologyLaboratorySet($kod, ncsps);
             }, false, serviceType, $kod.hasClass('search-as-ncsp'), $kod.hasClass('search-with-contains'));
         }
     });
