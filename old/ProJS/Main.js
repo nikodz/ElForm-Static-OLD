@@ -480,6 +480,12 @@ window.onload = async function () {
         window.LogId = parameters.logId || '0';
         window.Elements = fields;
         window.RequestElements = parameters;
+        ['signNumerationNumber', 'signYear', 'signDoctor', 'signDate'].forEach(function (key) {
+            let value = queryString.get(key);
+            if (value !== null) {
+                RequestElements[key] = value;
+            }
+        });
         window.UploadedImages = null; // {@Html.Raw(ViewBag.UploadedImagesList)};
         window.UserId = parameters.cui;
         if (!window.UserId) {
