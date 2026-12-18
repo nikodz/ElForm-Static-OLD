@@ -1,0 +1,47 @@
+name: Deploy elform-static to FTP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'old/**'
+      - '.github/workflows/deploy-ftp.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ftp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build elform-static.zip
+        run: |
+          # Archive root must be the elform-static/ folder containing the contents of old/
+          mkdir -p dist/stage
+          cp -a old dist/stage/elform-static
+          (cd dist/stage && zip -rqX ../elform-static.zip elform-static)
+          unzip -l dist/elform-static.zip | tail -n 1
+
+      - name: Upload to FTP (overwrite)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+        run: |
+          dir="${FTP_REMOTE_DIR#/}"
+          dir="${dir%/}"
+          url="ftp://${FTP_HOST}/${dir:+$dir/}elform-static.zip"
+          # STOR replaces the remote file if it already exists
+          curl --fail --show-error --silent \
+            --retry 3 \
+            --ftp-pasv --ftp-create-dirs \
+            --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+            --upload-file dist/elform-static.zip \
+            "$url"
+          echo "Uploaded elform-static.zip to ${dir:-<login dir>}"
