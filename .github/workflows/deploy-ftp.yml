@@ -21,9 +21,9 @@ jobs:
 
       - name: Build elform-static.zip
         run: |
-          # Archive root must be the elform-static/ folder containing the contents of old/
-          mkdir -p dist/stage
-          cp -a old dist/stage/elform-static
+          # Archive layout: elform-static/old/...
+          mkdir -p dist/stage/elform-static
+          cp -a old dist/stage/elform-static/old
           (cd dist/stage && zip -rqX ../elform-static.zip elform-static)
           unzip -l dist/elform-static.zip | tail -n 1
 
