@@ -52,6 +52,8 @@
 <div id="divRecipeFormDialog" style="display: none;">
     <div id="MedicamentName"></div>
     <div id="GenericDisplay" style="color: blue;"></div>
+    <!-- F2 (psychotropic) prescription: whether a new prescription can be created, checked when the form opens -->
+    <div class="elrec-f2 elrec-f2-validation alert" style="display: none; margin: 5px 0; padding: 6px 10px;"></div>
     <fieldset class="form-inline">
         <label for="doctorPId">ექიმის პირადი ნომერი</label>
         <input type="text" class="form-control" id="doctorPId" style="width: 120px;" maxlength="11" placeholder="ექიმის პირადი ნომერი">
@@ -141,6 +143,8 @@
             <option value="2">კვირა</option>
             <option value="3">თვე</option>
         </select>
+        <!-- F2 (psychotropic): the days the prescribed quantity is calculated for, taken from the duration -->
+        <span id="elrecConsumeDays" class="elrec-f2" style="display: none; margin-left: 10px;" title="დღეების რაოდენობა, რომელზეც გათვლილია გამოწერილი რაოდენობა"></span>
     </fieldset>
 
     <fieldset class="form-inline">
@@ -183,6 +187,40 @@
     <fieldset class="form-inline">
         <label for="recipeResult">დანიშნულება</label>
         <input type="text" class="form-control" style="width: 500px;" id="recipeResult" disabled="disabled">
+    </fieldset>
+
+    <!-- F2 (psychotropic) prescription -->
+    <fieldset class="elrec-f2" style="display: none; border: 1px solid #ddd; border-radius: 4px; padding: 5px 10px; margin: 5px 0;">
+        <p><label>ფორმა №2 რეცეპტი (ფსიქოტროპული)</label></p>
+        <div class="form-inline">
+            <label for="elrecExtendedConsumeDaysReason">პაციენტის მდგომარეობა</label>
+            <select class="form-control" id="elrecExtendedConsumeDaysReason" style="max-width: 520px;">
+                <option value="">არცერთი</option>
+                <option value="1">დიაგნოზი, რომელიც საჭიროებს ხანგრძლივ მკურნალობას, არანაკლებ ექვსი თვის ვადით</option>
+                <option value="2">ჩართულია ფსიქიკური ჯანმრთელობის სახელმწიფო პროგრამაში</option>
+                <option value="3">შშმ სტატუსის მქონე გადაადგილების უნარის შეზღუდვით</option>
+                <option value="4">ქრონიკული ინკურაბელური დიაგნოზი, პალიატიური მზრუნველობა</option>
+            </select>
+            <div><small id="elrecExtendedConsumeDaysReasonHint" class="text-muted"></small></div>
+        </div>
+        <div class="form-inline elrec-f2-exclusion" style="display: none; margin-top: 5px;">
+            <label for="elrecExclusionType">გამონაკლისის საფუძველი</label>
+            <select class="form-control" id="elrecExclusionType">
+                <option value="">არცერთი</option>
+                <option value="1">დოზის ცვლილება</option>
+                <option value="2">სხვა</option>
+            </select>
+            <span class="elrec-f2-exclusion-other" style="display: none;">
+                <label for="elrecExclusionReason" style="margin-left: 15px;">დოკუმენტის დასახელება და ნომერი</label>
+                <input type="text" class="form-control" id="elrecExclusionReason" style="width: 250px;" maxlength="500" />
+                <label for="elrecAmountToRecover" style="margin-left: 15px;">აღსადგენი რაოდენობა</label>
+                <input type="number" class="form-control" id="elrecAmountToRecover" style="width: 80px;" min="1" step="1" />
+            </span>
+            <div>
+                <small id="elrecExclusionTypeHint" class="text-muted"></small>
+                <small id="elrecAmountToRecoverHint" class="text-muted" style="margin-left: 10px;"></small>
+            </div>
+        </div>
     </fieldset>
 
     <fieldset class="form-group">

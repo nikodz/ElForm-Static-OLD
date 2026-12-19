@@ -145,6 +145,231 @@ function ElRec(options) {
             + (med.Factory != null ? (" (" + med.Factory + ")") : "");
     };
 
+    // F2 (ფორმა №2, psychotropic) prescription, by the same rules as Webmed's e-prescription form.
+    // self.ProductInfo.f2 holds the rules; it is null when they do not apply to the product.
+    var f2ValidationRequestId = 0;
+    this.F2Validation = { state: null, result: null, message: '' };
+
+    this.IsF2 = function () {
+        return !!(self.ProductInfo && self.ProductInfo.f2);
+    };
+
+    function f2FormatDate(value) {
+        var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+        return match ? match[3] + '/' + match[2] + '/' + match[1] : (value || '');
+    }
+
+    // completed years from a birth date written as d.M.yyyy or d/M/yyyy, as the recipe is sent; null when it can not be read
+    function f2Age(birthDate) {
+        var match = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec((birthDate || '').replace(/\s/g, ''));
+        if (!match) {
+            return null;
+        }
+        var day = +match[1], month = +match[2], year = +match[3];
+        var today = new Date();
+        var age = today.getFullYear() - year;
+        if (today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day)) {
+            age--;
+        }
+        return Math.max(age, 0);
+    }
+
+    // the days the prescribed quantity is calculated for, taken from the duration
+    this.F2ConsumeDays = function () {
+        var modalBody = self.Dialog.$modalBody;
+        var number = +(modalBody.find('#durationNumber').val() || 0);
+        var days;
+        switch (modalBody.find('#durationType').val()) {
+            case '0': // საათი
+                days = number / 24;
+                break;
+            case '1': // დღე
+                days = number;
+                break;
+            case '2': // კვირა
+                days = number * 7;
+                break;
+            case '3': // თვე
+                days = number * 30;
+                break;
+            default:
+                days = 0;
+        }
+        return days > 0 ? Math.ceil(days) : null;
+    };
+
+    this.F2MaxConsumeDays = function () {
+        var modalBody = self.Dialog.$modalBody;
+        var settings = self.ProductInfo.f2;
+        var age = f2Age(modalBody.find('#elrecPatientBirthDate').val());
+        // unknown age gets the higher limit; the server checks it anyway
+        return modalBody.find('#elrecExtendedConsumeDaysReason').val() || age === null
+            || age <= settings.extendedUntilAge || age >= settings.extendedFromAge
+            ? settings.extendedMaxConsumeDays
+            : settings.maxConsumeDays;
+    };
+
+    // an earlier prescription of the same generic restricts a new one
+    this.F2Restricts = function () {
+        var validation = self.F2Validation;
+        return validation.state === 'done' && !!validation.result && !validation.result.valid;
+    };
+
+    this.F2LeftAmountToRecover = function () {
+        var result = self.F2Validation.result;
+        return result && result.leftAmountToRecover > 0 ? result.leftAmountToRecover : null;
+    };
+
+    this.F2RestrictionMessage = function () {
+        var result = self.F2Validation.result;
+        return result.exclusionBlockedMessage
+            || 'არჩეული გენერიკის პროდუქტზე ახალი რეცეპტის გამოწერა შეუძლებელია! გამოწერა შეზღუდა რეცეპტმა ' + (result.restrictiveRecipeId || '')
+            + '. ახალი სრული რეცეპტის გამოწერის უახლოესი თარიღია ' + f2FormatDate(result.restrictionTillDate) + '.';
+    };
+
+    // asks Webmed's e-prescription whether the product can be prescribed to the patient
+    this.RequestF2Validation = function () {
+        var patientCode = self.PatientInfo && self.PatientInfo.code;
+        var patientCodePromise = patientCode
+            ? Promise.resolve(patientCode)
+            : fetchUrlGet('/MohEPrescription/GetPatientInfo', { data: { identifyName: IdentifyName } })
+                .fetchJsonResponseHandler({ useBlock: false })
+                .then(function (resp) {
+                    if (resp && resp.hasError === false && resp.data && resp.data.code) {
+                        return resp.data.code;
+                    }
+                    return Promise.reject({ message: (resp && resp.message) || 'პაციენტი არ მოიძებნა.' });
+                });
+        return patientCodePromise.then(function (code) {
+            return fetchJsonPost('/MohEPrescription/ValidatePrescriptionCreation', {
+                data: {
+                    patientCode: code,
+                    productId: self.ProductInfo.productId
+                }
+            }).fetchJsonResponseHandler({ useBlock: false });
+        });
+    };
+
+    // checks in the background whether a new prescription can be created; the result is shown on the recipe form
+    this.ValidateF2 = function () {
+        if (!self.IsF2()) {
+            return;
+        }
+        var requestId = ++f2ValidationRequestId;
+        self.F2Validation = { state: 'loading', result: null, message: '' };
+        self.RenderF2();
+        self.RequestF2Validation()
+            .then(function (resp) {
+                return resp && resp.hasError === false && resp.data
+                    ? { state: 'done', result: resp.data, message: '' }
+                    : { state: 'error', result: null, message: (resp && resp.message) || 'დაფიქსირდა შეცდომა.' };
+            }, function (error) {
+                return { state: 'error', result: null, message: (error && error.message) || 'დაფიქსირდა შეცდომა.' };
+            })
+            .then(function (validation) {
+                if (requestId === f2ValidationRequestId) {
+                    self.F2Validation = validation;
+                    self.RenderF2();
+                }
+            });
+    };
+
+    this.RenderF2 = function () {
+        var modalBody = self.Dialog.$modalBody;
+        var isF2 = self.IsF2();
+        modalBody.find('.elrec-f2').toggle(isF2);
+        if (!isF2) {
+            return;
+        }
+
+        var consumeDays = self.F2ConsumeDays();
+        var maxConsumeDays = self.F2MaxConsumeDays();
+        modalBody.find('#elrecConsumeDays')
+            .text('დღეების რაოდენობა: ' + (consumeDays || '–') + ' (მაქს. ' + maxConsumeDays + ')')
+            .css('color', consumeDays > maxConsumeDays ? 'red' : '');
+        modalBody.find('#elrecExtendedConsumeDaysReasonHint')
+            .text('მითითებისას დღეების მაქსიმალური რაოდენობა ' + self.ProductInfo.f2.extendedMaxConsumeDays + '-მდე იზრდება');
+
+        var validation = self.F2Validation;
+        var status = modalBody.find('.elrec-f2-validation')
+            .removeClass('alert-info alert-warning alert-danger alert-success')
+            .empty();
+        if (validation.state === 'loading') {
+            status.addClass('alert-info').text('მოწმდება ახალი რეცეპტის გამოწერის შესაძლებლობა...');
+        } else if (validation.state === 'error') {
+            status.addClass('alert-warning')
+                .text('რეცეპტის გამოწერის შესაძლებლობა ვერ შემოწმდა: ' + validation.message + ' ')
+                .append($('<button type="button" class="btn btn-default btn-xs">').text('ხელახლა შემოწმება').on('click', self.ValidateF2));
+        } else if (self.F2Restricts()) {
+            status.addClass('alert-danger').text(self.F2RestrictionMessage());
+        } else if (validation.state === 'done') {
+            status.addClass('alert-success').text('ახალი რეცეპტის გამოწერა შესაძლებელია.');
+        }
+        status.toggle(!!validation.state);
+
+        // an exception is the ground for prescribing while an earlier prescription restricts it
+        var exclusionType = modalBody.find('#elrecExclusionType').val();
+        modalBody.find('.elrec-f2-exclusion').toggle(self.F2Restricts() || validation.state === 'error' || !!exclusionType);
+        modalBody.find('.elrec-f2-exclusion-other').toggle(exclusionType === '2');
+        modalBody.find('#elrecExclusionTypeHint').text(
+            exclusionType === '1' ? 'დოზის ცვლილების საფუძველზე გამოწერა აუქმებს შემზღუდავ რეცეპტს.'
+                : exclusionType === '2' ? 'გამოიწერება მხოლოდ შემდეგ სამუშაო დღემდე საკმარისი რაოდენობა.'
+                    : '');
+        var leftAmountToRecover = self.F2LeftAmountToRecover();
+        modalBody.find('#elrecAmountToRecoverHint')
+            .text(leftAmountToRecover ? 'დარჩენილი აღსადგენი რაოდენობა: ' + leftAmountToRecover : '');
+    };
+
+    // the F2 fields to send, as { fields }, or { error } with the message to show
+    this.F2RequestFields = function () {
+        if (!self.IsF2()) {
+            return { fields: {} };
+        }
+        var modalBody = self.Dialog.$modalBody;
+        var validation = self.F2Validation;
+        if (validation.state === 'loading') {
+            return { error: 'მოწმდება ახალი რეცეპტის გამოწერის შესაძლებლობა, სცადეთ რამდენიმე წამში.' };
+        }
+        var consumeDays = self.F2ConsumeDays();
+        if (!consumeDays) {
+            return { error: 'ფორმა №2 რეცეპტისთვის მიუთითეთ ხანგრძლივობა: მისგან გამოითვლება დღეების რაოდენობა, რომელზეც გათვლილია გამოწერილი რაოდენობა.' };
+        }
+        var maxConsumeDays = self.F2MaxConsumeDays();
+        if (consumeDays > maxConsumeDays) {
+            return { error: 'დღეების რაოდენობა არ უნდა აღემატებოდეს ' + maxConsumeDays + ' დღეს, შეამცირეთ ხანგრძლივობა.' };
+        }
+        var exclusionType = +modalBody.find('#elrecExclusionType').val() || null;
+        if (!exclusionType && self.F2Restricts()) {
+            return { error: 'გამოწერა შეზღუდულია, მიუთითეთ გამონაკლისის საფუძველი.' };
+        }
+        var fields = {
+            consumeDays: consumeDays,
+            extendedConsumeDaysReason: +modalBody.find('#elrecExtendedConsumeDaysReason').val() || null,
+            exclusionType: exclusionType,
+            exclusionReason: null,
+            amountToRecover: null
+        };
+        if (exclusionType === 2) {
+            if (validation.state === 'done' && validation.result && validation.result.exclusionAllowed === false) {
+                var until = f2FormatDate(validation.result.exclusionBlockedUntil);
+                return { error: until ? '„სხვა“ საფუძვლით გამოწერა შეუძლებელია ' + until + '-მდე' : '„სხვა“ საფუძვლით გამოწერა ამჟამად შეუძლებელია' };
+            }
+            fields.exclusionReason = $.trim(modalBody.find('#elrecExclusionReason').val());
+            if (!fields.exclusionReason) {
+                return { error: 'გამონაკლისის საფუძვლისთვის „სხვა“ მიუთითეთ დოკუმენტის დასახელება და ნომერი.' };
+            }
+            fields.amountToRecover = +modalBody.find('#elrecAmountToRecover').val();
+            if (!(fields.amountToRecover > 0) || fields.amountToRecover % 1 !== 0) {
+                return { error: 'აღსადგენი რაოდენობა უნდა იყოს დადებითი მთელი რიცხვი.' };
+            }
+            var leftAmountToRecover = self.F2LeftAmountToRecover();
+            if (leftAmountToRecover && fields.amountToRecover > leftAmountToRecover) {
+                return { error: 'აღსადგენი რაოდენობა არ უნდა აღემატებოდეს ' + leftAmountToRecover + '-ს.' };
+            }
+        }
+        return { fields: fields };
+    };
+
     this.StartDialog = function () {
         var showDialog = function () {
             self.Dialog = BootstrapDialog.show({
@@ -379,6 +604,7 @@ function ElRec(options) {
                 modalBody.find("#medicamentUId").val(medicamentUId);
 
                 bindTranslate(dialog.$modalBody.find('#recipeComment'));
+                bindTranslate(dialog.$modalBody.find('#elrecExclusionReason'));
 
                 if (typeof (DocPId) == "undefined" || DocPId.length == 0) {
                     fetchBasicUrlPostJson('/ElRec/GetMohUserName', { data: { doctorId: UseCurrentUserForEPrescription ? UserId : DocUser } })
@@ -472,6 +698,12 @@ function ElRec(options) {
                 self.Dialog.$modalBody.on("change", "#unitNumber, #unitType, #frequencyNumber, #frequencyType, #durationNumber, #durationType, #frequency, #takeTimeType", changeFunction);
 
                 changeFunction();
+
+                // F2 (psychotropic) prescription
+                self.F2Validation = { state: null, result: null, message: '' };
+                self.Dialog.$modalBody.on("change keyup", "#durationNumber, #durationType, #elrecExtendedConsumeDaysReason, #elrecExclusionType", self.RenderF2);
+                self.RenderF2();
+                self.ValidateF2();
             },
             buttons: [{
                 label: "გადაგზავნა",
@@ -522,6 +754,13 @@ function ElRec(options) {
                         return;
                     }
 
+                    var f2 = self.F2RequestFields();
+                    if (f2.error) {
+                        $(dialog.$modalContent).unblock();
+                        PrintException(f2.error);
+                        return;
+                    }
+
                     var recipeItems = [
                         self.RecipeInfo.unitNumber || 0,
                         self.RecipeInfo.unitType,
@@ -555,7 +794,7 @@ function ElRec(options) {
 
                     var displayName = self.RecipeInfo.isGeneric === "0" ? self.ProductInfo.drugNameForPrescription : self.Medicament.Name;
                     fetchBasicJsonPostJson('/ElRec/SendRecipe', {
-                        data: {
+                        data: $.extend({
                             identifyName: IdentifyName,
                             place: Place,
 
@@ -582,7 +821,7 @@ function ElRec(options) {
                             medicamentName: displayName,
                             recipeDisplay: recipeDisplay,
                             isGeorgianCitizen: self.Dialog.$modalDialog.find(".is-georgian-citizen").data('value') === '1'
-                        }
+                        }, f2.fields)
                     }).then(resp => {
                         if (resp.success) {
                             var data = [
