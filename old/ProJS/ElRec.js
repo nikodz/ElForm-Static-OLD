@@ -204,7 +204,7 @@ function ElRec(options) {
         var age = f2Age(modalBody.find('#elrecPatientBirthDate').val());
         // unknown age gets the higher limit; the server checks it anyway
         return modalBody.find('#elrecExtendedConsumeDaysReason').val() || age === null
-            || age <= settings.extendedUntilAge || age >= settings.extendedFromAge
+            || age < settings.extendedUntilAge || age >= settings.extendedFromAge
             ? settings.extendedMaxConsumeDays
             : settings.maxConsumeDays;
     };
