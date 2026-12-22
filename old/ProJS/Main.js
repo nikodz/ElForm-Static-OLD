@@ -1267,7 +1267,7 @@ async function afterLoad() {
                     const element = prescriptionDataArray[i];
                     var $element = $(element);
                     var prescriptionTemplate = $element.attr('prescription-template')
-                        || '{Date} - {RecipeNumber}, {MedicamentName}, {DS}, (რაოდ. {TotalQuantity})';
+                        || '{Date} - {RecipeNumber}, {MedicamentName}, {DS}, (რაოდ. {TotalQuantity})\\n{Comment}';
                     var prescriptionLevel = getPrescriptionDataLevel($element);
                     var fromForms = $element.attr('from-forms');
                     var getPrescriptionHtml = function (item, template) {
@@ -1283,6 +1283,8 @@ async function afterLoad() {
                         text = text.replace(/\{MedicamentName\}/g, item.MedicamentName);
                         text = text.replace(/\{DS\}/g, item.DS);
                         text = text.replace(/\{TotalQuantity\}/g, item.TotalQuantity);
+                        var comment = $('<div>').text(item.Comment || '').html().replace(/\r?\n/g, '<br/>');
+                        text = text.replace(/\{Comment\}/g, function () { return comment; });
                         return text;
                     };
                     var filterData = function (data) {
